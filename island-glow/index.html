@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<!-- Ouvert depuis l'écran d'accueil : plein écran, on dessine sous la barre d'état et autour de l'île -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Island Glow">
+<meta name="theme-color" content="#000000">
+<title>Island Glow</title>
+<style>
+  @property --a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+  :root { --top: 11px; --w: 126px; --h: 37px; --glow: 1; --speed: 4s; --c1: #ff2d95; --c2: #00e5ff; --c3: #7cff4f; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+  body { font: 15px -apple-system, system-ui, sans-serif; color: #fff; }
+
+  /* Pilule noire calée sur l'île : la lumière déborde autour */
+  #island { position: fixed; left: 50%; top: var(--top); width: var(--w); height: var(--h);
+    transform: translateX(-50%); border-radius: 999px; }
+  #island i { position: absolute; inset: 0; border-radius: inherit; background: #000; z-index: 1; }
+  #island::before, #island::after { content: ""; position: absolute; inset: -3px; border-radius: inherit;
+    background: conic-gradient(from var(--a), var(--c1), var(--c2), var(--c3), var(--c1));
+    animation: spin var(--speed) linear infinite; }
+  #island::after { inset: -6px; filter: blur(calc(18px * var(--glow))); opacity: .9; animation: spin var(--speed) linear infinite, breathe 3s ease-in-out infinite; }
+  @keyframes spin { to { --a: 360deg; } }
+  @keyframes breathe { 50% { opacity: .45; } }
+
+  #hint { position: fixed; bottom: calc(env(safe-area-inset-bottom) + 24px); width: 100%; text-align: center; opacity: .35; transition: opacity 1s; }
+  #panel { position: fixed; left: 16px; right: 16px; bottom: calc(env(safe-area-inset-bottom) + 16px); padding: 16px;
+    background: #1c1c1e; border-radius: 18px; display: none; }
+  #panel.open { display: block; }
+  #panel label { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0; }
+  #panel input[type=range] { flex: 1; max-width: 60%; }
+  #panel .row { display: flex; gap: 8px; margin-top: 12px; }
+  #panel button { flex: 1; padding: 10px; border: 0; border-radius: 12px; background: #2c2c2e; color: #fff; font: inherit; }
+</style>
+</head>
+<body>
+<div id="island"><i></i></div>
+<div id="hint">Touchez l'écran pour régler</div>
+
+<div id="panel" role="dialog" aria-label="Réglages">
+  <label>Hauteur <input type="range" id="top" min="0" max="40" step="0.5"></label>
+  <label>Largeur <input type="range" id="w" min="90" max="200"></label>
+  <label>Épaisseur <input type="range" id="h" min="25" max="50" step="0.5"></label>
+  <label>Lueur <input type="range" id="glow" min="0" max="3" step="0.1"></label>
+  <label>Vitesse (s/tour) <input type="range" id="speed" min="0.5" max="12" step="0.5"></label>
+  <label>Couleur 1 <input type="color" id="c1"></label>
+  <label>Couleur 2 <input type="color" id="c2"></label>
+  <label>Couleur 3 <input type="color" id="c3"></label>
+  <div class="row"><button id="reset">Réinitialiser</button><button id="close">OK</button></div>
+</div>
+
+<script>
+  const root = document.documentElement.style;
+  const units = { top: "px", w: "px", h: "px", glow: "", speed: "s", c1: "", c2: "", c3: "" };
+  // Valeurs par défaut ≈ iPhone 14 Pro → 16 ; à caler à la main sur 16 Pro / 17 (île un peu plus basse)
+  const defaults = { top: 11, w: 126, h: 37, glow: 1, speed: 4, c1: "#ff2d95", c2: "#00e5ff", c3: "#7cff4f" };
+  let s = { ...defaults, ...JSON.parse(localStorage.getItem("islandGlow") || "{}") };
+
+  function apply() {
+    for (const k in units) { root.setProperty("--" + k, s[k] + units[k]); document.getElementById(k).value = s[k]; }
+    localStorage.setItem("islandGlow", JSON.stringify(s));
+  }
+  for (const k in units) document.getElementById(k).addEventListener("input", e => { s[k] = e.target.value; apply(); });
+
+  const panel = document.getElementById("panel"), hint = document.getElementById("hint");
+  document.body.addEventListener("click", e => { if (!panel.contains(e.target)) panel.classList.toggle("open"); });
+  document.getElementById("close").onclick = () => panel.classList.remove("open");
+  document.getElementById("reset").onclick = () => { s = { ...defaults }; apply(); };
+  setTimeout(() => hint.style.opacity = 0, 3000);
+
+  // Empêche l'écran de se verrouiller pendant que la lumière tourne (si supporté)
+  const lock = () => navigator.wakeLock?.request("screen").catch(() => {});
+  lock(); document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && lock());
+  apply();
+</script>
+</body>
+</html>
